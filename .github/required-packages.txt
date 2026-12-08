@@ -1,14 +1,7 @@
-# 本分支 defconfig 之后必须为 =y 的关键包
-#
-# 语法：
-#   每行一个包名        → defconfig 后必须是 CONFIG_PACKAGE_<name>=y
-#   !name               → 必须**不**启用（防撞车）
-#   # 开头 / 空行        → 忽略
-#
-# 下方列出的是 ZWRT ZX279133 全机型共有的核心硬件加速包（来自 target/linux/zte/zx279133/target.mk）。
-# PON 光猫机型的 kmod-zte-npu-pon / luci-app-zte-pon 会在 workflow 里自动按机型额外校验
-# （SR1010 / SR1010 Max 纯路由机型不含 PON 包）。
+# for-zhangbin 分支 defconfig 后必须为 =y 的关键包清单
+# 组合：ZWRT 核心 NPU/SEC 套件 + frpc + zerotier + homeproxy(sing-box-tiny) + gecoosac + ZTE IPTV
 
+# ---- ZWRT SoC 级硬件加速核心包 ----
 kmod-zte-npu
 kmod-npu-tun
 kmod-zte-fnoffload
@@ -18,3 +11,24 @@ zx-sec-ctl
 libopenssl-devcrypto
 kmod-tls
 luci-app-cpufreq
+
+# ---- ZTE IPTV 与存储 ----
+luci-app-zte-iptv
+block-mount
+
+# ---- for-zhangbin 定制插件 ----
+luci-app-frpc
+luci-app-zerotier
+luci-app-homeproxy
+sing-box-tiny
+!sing-box
+
+# 集客 AC 及其硬依赖
+luci-app-gecoosac
+gecoosac
+openssl-util
+coreutils-timeout
+
+# 防误开 tailscale
+!tailscale
+!luci-app-tailscale-community

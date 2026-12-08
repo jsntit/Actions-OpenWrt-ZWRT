@@ -1,21 +1,20 @@
 #!/bin/bash
 #
-# 基于 Actions-OpenWrt-Pon 模板改造
+# 基于 Actions-OpenWrt-Pon (for-zhangbin) 适配 fxfall/ZWRT
 # File name: diy-part1.sh
-# Description: ZWRT DIY script part 1（在 feeds update 之前运行，cwd = ZWRT 源码根目录）
+# Description: ZWRT DIY script part 1（在 feeds update 之前运行，cwd = ZWRT 根目录）
 #
-# 说明：
-#   fxfall/ZWRT 已经内置了中兴 ZX279133/ZX279132 所需的全部核心套件：
-#     - luci-app-zte-pon / luci-app-zte-sqm / luci-app-zte-iptv
-#     - luci-app-prism / luci-app-flowproxy / dae / mcfast / luci-app-fwupdate
-#   这些内置插件只需在 configs/extra.config 或 configs/<profile>.config 中启用即可，
-#   无需在这里拉取。本脚本仅用于按需拉取第三方额外插件。
+# 本分支（for-zhangbin）插件组合：
+#   - feeds 自带：luci-app-frpc / frpc、luci-app-zerotier / zerotier、
+#                 luci-app-homeproxy / sing-box-tiny
+#   - ZWRT 仓库内置：luci-app-zte-iptv（替代 ponwrt 的 luci-app-iptv）
+#   - 本脚本拉取：gecoosac + luci-app-gecoosac（集客 AC 控制器 JS 增强版）
 #
 
 set -o pipefail
 
 echo "=========================================="
-echo "拉取可选第三方插件 (diy-part1.sh)"
+echo "拉取可选插件 (diy-part1.sh / for-zhangbin)"
 echo "=========================================="
 
 PKG_DIR="package/custom"
@@ -38,17 +37,12 @@ clone() {  # clone <url> <dir> [branch]
   return 1
 }
 
-# ---------------------------------------------------------
-# 第三方插件开关（默认全关，保持贴近 ZWRT 上游）
-#
-# ⚠ 开关只决定「是否拉取源码到 package/custom」，
-#   还需在 configs/extra.config 或 configs/<profile>.config 里写 =y 才会编进固件。
-# ---------------------------------------------------------
-ADD_HOMEPROXY=false    # luci-app-homeproxy（immortalwrt/homeproxy）
-ADD_PASSWALL2=false    # luci-app-passwall2（UI + openwrt-passwall-packages）
-ADD_OPENCLASH=false    # luci-app-openclash（⚠ 依赖 Ruby/Rust，编译耗时较长）
-ADD_MOSDNS=false       # luci-app-mosdns（v5）
-ADD_LUCKY=false        # luci-app-lucky（DDNS + socat + 反向代理）
+ADD_GECOOSAC=true      # gecoosac + luci-app-gecoosac：集客 AC 控制器（JS 增强版）
+ADD_HOMEPROXY=false    # 默认使用 ZWRT feeds 自带的 luci-app-homeproxy
+ADD_PASSWALL2=false
+ADD_OPENCLASH=false
+ADD_MOSDNS=false
+ADD_LUCKY=false
 
 if [ "$ADD_HOMEPROXY" = "true" ]; then
   clone https://github.com/immortalwrt/homeproxy "$PKG_DIR/homeproxy" master
@@ -68,8 +62,7 @@ fi
 
 if [ "$ADD_MOSDNS" = "true" ]; then
   MD_TMP="$(mktemp -d)/mosdns"
-  if clone https://github.com/sbwml/luci-app-mosdns "$MD_TMP" v5 \
-     && [ -f "$MD_TMP/luci-app-mosdns/Makefile" ]; then
+  if clone https://github.com/sbwml/luci-app-mosdns "$MD_TMP" v5      && [ -f "$MD_TMP/luci-app-mosdns/Makefile" ]; then
     rm -rf "$PKG_DIR/luci-app-mosdns" "$PKG_DIR/geo2txt"
     cp -r "$MD_TMP/luci-app-mosdns" "$PKG_DIR/"
     if [ -f "$MD_TMP/geo2txt/Makefile" ]; then
@@ -85,6 +78,41 @@ fi
 
 if [ "$ADD_LUCKY" = "true" ]; then
   clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main
+fi
+
+# ---------------------------------------------------------
+# gecoosac（集客 AC 控制器，laipeng668 JS 增强版）
+# ZWRT zx279133 同样是 aarch64_cortex-a53 -> ac_linux_arm64
+# ---------------------------------------------------------
+if [ "$ADD_GECOOSAC" = "true" ]; then
+  GECO_TMP="$(mktemp -d)/gecoosac"
+  if clone https://github.com/laipeng668/luci-app-gecoosac "$GECO_TMP" main      && [ -f "$GECO_TMP/gecoosac/Makefile" ]      && [ -f "$GECO_TMP/luci-app-gecoosac/Makefile" ]      && [ -f "$GECO_TMP/LICENSE" ]; then
+    rm -rf "$PKG_DIR/gecoosac" "$PKG_DIR/luci-app-gecoosac"
+    cp -r "$GECO_TMP/gecoosac" "$PKG_DIR/"
+    cp -r "$GECO_TMP/luci-app-gecoosac" "$PKG_DIR/"
+
+    # 展平后把 ../LICENSE 改为 $(CURDIR)/LICENSE，防止 Build/Prepare 找不到 LICENSE
+    cp -f "$GECO_TMP/LICENSE" "$PKG_DIR/gecoosac/LICENSE"
+    sed -i 's|\.\./LICENSE|$(CURDIR)/LICENSE|' "$PKG_DIR/gecoosac/Makefile"
+    if grep -q '\.\./LICENSE' "$PKG_DIR/gecoosac/Makefile"; then
+      echo "::error::gecoosac Makefile 里的 ../LICENSE 没替换成功，上游结构可能变了"
+      exit 1
+    fi
+    echo "   gecoosac 版本: $(grep -m1 '^PKG_VERSION' "$PKG_DIR/gecoosac/Makefile" 2>/dev/null)"
+  else
+    echo "::error::gecoosac 拉取失败或仓库结构变化"
+    exit 1
+  fi
+  rm -rf "$(dirname "$GECO_TMP")"
+fi
+
+if [ "$ADD_GECOOSAC" = "true" ]; then
+  for d in gecoosac luci-app-gecoosac; do
+    if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
+      echo "::error::$d 未拉到，config 里的 =y 会被 defconfig 剔除"
+      exit 1
+    fi
+  done
 fi
 
 echo "=========================================="

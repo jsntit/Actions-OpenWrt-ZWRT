@@ -1,23 +1,22 @@
 #!/bin/bash
 #
-# 基于 Actions-OpenWrt-Pon 模板改造
+# 基于 Actions-OpenWrt-Pon (for-zhangbin) 适配 fxfall/ZWRT
 # File name: diy-part2.sh
-# Description: ZWRT DIY script part 2（在 .config 加载之后运行，cwd = ZWRT 源码根目录）
+# Description: ZWRT DIY script part 2（在 .config 加载之后运行，cwd = ZWRT 根目录）
 #
-# 本仓库（main 分支）原则：除默认时区外，其余（LAN 地址 / 主机名 / Design 主题 / NPU & PON 默认配置）
-# 全部保持 fxfall/ZWRT 上游默认。
+#   1) 时区 Asia/Shanghai (CST-8)
+#   2) 校验 files/www/iptv.m3u8 是否被带入（只校验，不生成）
 #
 
 set -euo pipefail
 
 echo "=========================================="
-echo "默认值定制：时区 (diy-part2.sh)"
+echo "默认值定制：时区 + IPTV 列表校验 (diy-part2.sh / for-zhangbin)"
 echo "=========================================="
 
 CFG="package/base-files/files/bin/config_generate"
 
 if [ -f "$CFG" ]; then
-  # 兼容 ImmortalWrt 25.12 / ZWRT 的 uci batch 语法以及传统 option 语法
   sed -i "s|set system\.@system\[-1\]\.timezone=.*|set system.@system[-1].timezone='CST-8'|" "$CFG"
   sed -i "s|set system\.@system\[-1\]\.zonename=.*|set system.@system[-1].zonename='Asia/Shanghai'|" "$CFG"
   sed -i "s|option timezone.*|option timezone 'CST-8'|" "$CFG"
@@ -29,6 +28,20 @@ if [ -f "$CFG" ]; then
   fi
 else
   echo "::warning::未找到 $CFG，跳过默认值修改"
+fi
+
+# 校验 IPTV 列表已随 files/ 带入 -> 最终路径 /www/iptv.m3u8
+IPTV="files/www/iptv.m3u8"
+
+if [ -f "$IPTV" ]; then
+  if head -n 1 "$IPTV" | grep -q '^#EXTM3U'; then
+    echo "✅ IPTV 列表已带入: /www/iptv.m3u8 ($(grep -c '^#EXTINF' "$IPTV") 个频道, $(wc -c < "$IPTV") 字节)"
+  else
+    echo "::error::$IPTV 首行不是 #EXTM3U，文件可能损坏"
+    exit 1
+  fi
+else
+  echo "::warning::files/www/iptv.m3u8 不存在，固件将不含 IPTV 列表"
 fi
 
 echo "=========================================="
