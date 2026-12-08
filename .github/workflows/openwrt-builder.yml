@@ -240,14 +240,15 @@ jobs:
           echo "ℹ️ 未找到预设配置，将由下一步生成标准最小 ZWRT .config"
         fi
 
-        # 叠加 configs/extra.config（若存在非注释配置项）
+        # 叠加 configs/extra.config（若存在非注释配置项；支持 =y 和 =n）
         if [ -e configs/extra.config ]; then
           echo "--- 检查 configs/extra.config 额外包 ---"
           while IFS= read -r line; do
             [ -z "$line" ] && continue
             case "$line" in \#*) continue ;; esac
             sym="${line%%=*}"
-            grep -q "^${sym}=" openwrt/.config || echo "$line" >> openwrt/.config
+            sed -i -E "/^${sym}=|^# ${sym} is not set/d" openwrt/.config
+            echo "$line" >> openwrt/.config
           done < configs/extra.config
         fi
 
@@ -395,6 +396,25 @@ jobs:
           exit 1
         fi
         echo "✅ 关键包校验通过:$OK"
+
+        # ---- 预启动（failsafe）地址校验（存在 .github/expected-lan-ip.txt 时启用） ----
+        IPF="${{ github.workspace }}/.github/expected-lan-ip.txt"
+        if [ -f "$IPF" ]; then
+          WANT=$(sed -e 's/#.*//' "$IPF" | tr -d ' \t\r' | grep -v '^$' | head -1 || true)
+          GOT=$(sed -n 's/^CONFIG_TARGET_PREINIT_IP="\(.*\)"$/\1/p' .config | head -1)
+          BCAST=$(sed -n 's/^CONFIG_TARGET_PREINIT_BROADCAST="\(.*\)"$/\1/p' .config | head -1)
+          echo "预启动 IP：期望 ${WANT} / 实际 ${GOT}（broadcast ${BCAST}）"
+          if [ -z "$WANT" ]; then
+            echo "::error::$IPF 里没读到期望 IP"
+            exit 1
+          fi
+          if [ "$GOT" != "$WANT" ]; then
+            echo "::error::defconfig 之后 CONFIG_TARGET_PREINIT_IP='${GOT}'，期望 '${WANT}'"
+            echo "::error::请检查 diy-part2.sh 是否已同步修改 package/base-files/image-config.in 的 default"
+            exit 1
+          fi
+          echo "✅ failsafe 预启动地址 = ${GOT}/24"
+        fi
 
     - name: 计算工具链指纹
       id: tc
@@ -561,10 +581,11 @@ jobs:
       id: tag
       if: steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        echo "release_tag=$(date +"%Y.%m.%d-%H%M")-${PROFILE}" >> "$GITHUB_OUTPUT"
+        echo "release_tag=$(date +"%Y.%m.%d-%H%M")-${GITHUB_REF_NAME}-${PROFILE}" >> "$GITHUB_OUTPUT"
         {
-          echo "ZWRT (${TARGET}/${SUBTARGET}) / ${PROFILE}"
+          echo "ZWRT (${TARGET}/${SUBTARGET}) / ${PROFILE} [${GITHUB_REF_NAME}]"
           echo ""
+          echo "- 配置分支: \`${GITHUB_REF_NAME}\`"
           echo "- 源码: \`${SOURCE}@${REPO_BRANCH}\` (\`${{ steps.src.outputs.short_sha }}\`)"
           echo "- 目标平台: \`${TARGET}/${SUBTARGET}\`"
           echo "- 机型: \`${PROFILE}\`"
