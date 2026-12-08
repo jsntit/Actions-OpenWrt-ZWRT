@@ -210,7 +210,20 @@ jobs:
       run: cd openwrt && ./scripts/feeds update -a
 
     - name: Install feeds
-      run: cd openwrt && ./scripts/feeds install -a
+      run: |
+        cd openwrt
+        ./scripts/feeds install -a
+        # 修复 fxfall/ZWRT 锁定的 immortalwrt/packages@3f37537 中 libffi 3.4.7 Build/InstallDev
+        # 拷贝不存在的 $(GNU_TARGET_NAME)*/fficonfig.h 导致编译失败（对齐 OpenWrt 主线）
+        LIBFFI_MK="feeds/packages/libs/libffi/Makefile"
+        if [ -f "$LIBFFI_MK" ] && grep -q 'fficonfig\.h' "$LIBFFI_MK"; then
+          perl -0777 -i -pe 's/\t\$\(CP\) \\\n\t+\$\(PKG_BUILD_DIR\)\/[^\n]*fficonfig\.h \\\n\t+\$\(1\)\/usr\/include\/\n//' "$LIBFFI_MK"
+          if grep -q 'fficonfig\.h' "$LIBFFI_MK"; then
+            echo "::error::修补 $LIBFFI_MK 失败，请检查上游格式"
+            exit 1
+          fi
+          echo "✅ 已修补 $LIBFFI_MK（移除失效的 fficonfig.h 拷贝规则）"
+        fi
 
     - name: Load custom configuration
       run: |
