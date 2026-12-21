@@ -43,6 +43,8 @@ ADD_PASSWALL2=false
 ADD_OPENCLASH=false
 ADD_MOSDNS=false
 ADD_LUCKY=false
+ADD_RTP2HTTPD=true      # rtp2httpd（官方 openwrt-support，使用 pinned Makefile.versioned）
+ADD_KMS=true            # vlmcsd + luci-app-vlmcsd（KMS 服务器）
 
 if [ "$ADD_HOMEPROXY" = "true" ]; then
   clone https://github.com/immortalwrt/homeproxy "$PKG_DIR/homeproxy" master
@@ -81,6 +83,50 @@ if [ "$ADD_LUCKY" = "true" ]; then
 fi
 
 # ---------------------------------------------------------
+# rtp2httpd（组播 RTP/UDP/RTSP 转 HTTP，官方 openwrt-support）
+# 使用 Makefile.versioned 固定版本，避免普通 Makefile 依赖 ../.. 源码目录
+# ---------------------------------------------------------
+if [ "$ADD_RTP2HTTPD" = "true" ]; then
+  RTP_TMP="$(mktemp -d)/rtp2httpd"
+  if clone https://github.com/stackia/rtp2httpd "$RTP_TMP" main && \
+     [ -f "$RTP_TMP/openwrt-support/rtp2httpd/Makefile.versioned" ] && \
+     [ -f "$RTP_TMP/openwrt-support/luci-app-rtp2httpd/Makefile.versioned" ]; then
+    rm -rf "$PKG_DIR/rtp2httpd" "$PKG_DIR/luci-app-rtp2httpd"
+    cp -r "$RTP_TMP/openwrt-support/rtp2httpd" "$PKG_DIR/rtp2httpd"
+    cp -r "$RTP_TMP/openwrt-support/luci-app-rtp2httpd" "$PKG_DIR/luci-app-rtp2httpd"
+    cp -f "$PKG_DIR/rtp2httpd/Makefile.versioned" "$PKG_DIR/rtp2httpd/Makefile"
+    cp -f "$PKG_DIR/luci-app-rtp2httpd/Makefile.versioned" "$PKG_DIR/luci-app-rtp2httpd/Makefile"
+    echo "✅ 已展平: rtp2httpd + luci-app-rtp2httpd（pinned Makefile.versioned）"
+    grep -m1 '^RELEASE_VERSION' "$PKG_DIR/rtp2httpd/Makefile"
+  else
+    echo "::error::rtp2httpd 拉取失败或仓库结构变化"
+    rm -rf "$(dirname "$RTP_TMP")"
+    exit 1
+  fi
+  rm -rf "$(dirname "$RTP_TMP")"
+fi
+
+# ---------------------------------------------------------
+# KMS（vlmcsd + luci-app-vlmcsd，gaoderby/luci-app-kms feed）
+# ---------------------------------------------------------
+if [ "$ADD_KMS" = "true" ]; then
+  KMS_TMP="$(mktemp -d)/kms"
+  if clone https://github.com/gaoderby/luci-app-kms "$KMS_TMP" main && \
+     [ -f "$KMS_TMP/package/network/vlmcsd/Makefile" ] && \
+     [ -f "$KMS_TMP/luci/applications/luci-app-vlmcsd/Makefile" ]; then
+    rm -rf "$PKG_DIR/vlmcsd" "$PKG_DIR/luci-app-vlmcsd"
+    cp -r "$KMS_TMP/package/network/vlmcsd" "$PKG_DIR/vlmcsd"
+    cp -r "$KMS_TMP/luci/applications/luci-app-vlmcsd" "$PKG_DIR/luci-app-vlmcsd"
+    echo "✅ 已展平: vlmcsd + luci-app-vlmcsd"
+  else
+    echo "::error::KMS 拉取失败或仓库结构变化"
+    rm -rf "$(dirname "$KMS_TMP")"
+    exit 1
+  fi
+  rm -rf "$(dirname "$KMS_TMP")"
+fi
+
+# ---------------------------------------------------------
 # gecoosac（集客 AC 控制器，laipeng668 JS 增强版）
 # ZWRT zx279133 同样是 aarch64_cortex-a53 -> ac_linux_arm64
 # ---------------------------------------------------------
@@ -104,6 +150,24 @@ if [ "$ADD_GECOOSAC" = "true" ]; then
     exit 1
   fi
   rm -rf "$(dirname "$GECO_TMP")"
+fi
+
+if [ "$ADD_RTP2HTTPD" = "true" ]; then
+  for d in rtp2httpd luci-app-rtp2httpd; do
+    if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
+      echo "::error::$d 未拉到，config 里的 =y 会被 defconfig 剔除"
+      exit 1
+    fi
+  done
+fi
+
+if [ "$ADD_KMS" = "true" ]; then
+  for d in vlmcsd luci-app-vlmcsd; do
+    if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
+      echo "::error::$d 未拉到，config 里的 =y 会被 defconfig 剔除"
+      exit 1
+    fi
+  done
 fi
 
 if [ "$ADD_GECOOSAC" = "true" ]; then
