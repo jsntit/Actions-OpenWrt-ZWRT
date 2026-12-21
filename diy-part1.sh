@@ -42,6 +42,31 @@ ADD_PASSWALL2=false
 ADD_OPENCLASH=false
 ADD_MOSDNS=false
 ADD_LUCKY=false
+ADD_RTP2HTTPD=true      # rtp2httpd（官方 openwrt-support，使用 pinned Makefile.versioned）
+
+# ---------------------------------------------------------
+# rtp2httpd（组播 RTP/UDP/RTSP 转 HTTP，官方 openwrt-support）
+# 使用 Makefile.versioned 固定版本，避免普通 Makefile 依赖 ../.. 源码目录
+# ---------------------------------------------------------
+if [ "$ADD_RTP2HTTPD" = "true" ]; then
+  RTP_TMP="$(mktemp -d)/rtp2httpd"
+  if clone https://github.com/stackia/rtp2httpd "$RTP_TMP" main && \
+     [ -f "$RTP_TMP/openwrt-support/rtp2httpd/Makefile.versioned" ] && \
+     [ -f "$RTP_TMP/openwrt-support/luci-app-rtp2httpd/Makefile.versioned" ]; then
+    rm -rf "$PKG_DIR/rtp2httpd" "$PKG_DIR/luci-app-rtp2httpd"
+    cp -r "$RTP_TMP/openwrt-support/rtp2httpd" "$PKG_DIR/rtp2httpd"
+    cp -r "$RTP_TMP/openwrt-support/luci-app-rtp2httpd" "$PKG_DIR/luci-app-rtp2httpd"
+    cp -f "$PKG_DIR/rtp2httpd/Makefile.versioned" "$PKG_DIR/rtp2httpd/Makefile"
+    cp -f "$PKG_DIR/luci-app-rtp2httpd/Makefile.versioned" "$PKG_DIR/luci-app-rtp2httpd/Makefile"
+    echo "✅ 已展平: rtp2httpd + luci-app-rtp2httpd（pinned Makefile.versioned）"
+    grep -m1 '^RELEASE_VERSION' "$PKG_DIR/rtp2httpd/Makefile"
+  else
+    echo "::error::rtp2httpd 拉取失败或仓库结构变化"
+    rm -rf "$(dirname "$RTP_TMP")"
+    exit 1
+  fi
+  rm -rf "$(dirname "$RTP_TMP")"
+fi
 
 # ---------------------------------------------------------
 # tailscale 管理界面（whzhni1/luci-app-tailscale）
@@ -96,6 +121,15 @@ fi
 
 if [ "$ADD_LUCKY" = "true" ]; then
   clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main
+fi
+
+if [ "$ADD_RTP2HTTPD" = "true" ]; then
+  for d in rtp2httpd luci-app-rtp2httpd; do
+    if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
+      echo "::error::$d 未拉到，config 里的 =y 会被 defconfig 剔除"
+      exit 1
+    fi
+  done
 fi
 
 if [ "$ADD_TAILSCALE_WHZHNI" = "true" ] && [ ! -f "$PKG_DIR/luci-app-tailscale/Makefile" ]; then
