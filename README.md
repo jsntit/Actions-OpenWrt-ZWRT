@@ -18,7 +18,7 @@
 |---|---|---|---|
 | `main` | **纯净基线** | 仅 ZWRT 上游默认套件（NPU / PON / SQM / SEC / LuCI 中文 + Design 主题） | `192.168.1.1/24` |
 | `for-zhangbin` | **定制版（含集客 AC & IPTV 列表）** | `frpc`、`zerotier`、`homeproxy`（`sing-box-tiny`）、`gecoosac`（集客 AC）、`luci-app-zte-iptv`、内嵌 `/www/iptv.m3u8` | `192.168.1.1/24` |
-| `for-maym` | **定制版（含 Tailscale & 改网段）** | `homeproxy`（`sing-box-tiny`）、`whzhni1/luci-app-tailscale`、`luci-app-zte-iptv` | **`10.0.0.1/24`**（含 failsafe 同步校验） |
+| `for-maym` | **定制版（含 Tailscale & 改网段）** | `homeproxy`（`sing-box-tiny`）、`whzhni1/luci-app-tailscale`、`luci-app-zte-iptv`、`rtp2httpd` | **`10.0.0.1/24`**（含 failsafe 同步校验） |
 
 > 工具链缓存按分支继承默认分支（`main`）：在 `main` 上跑过一次 **Toolchain Builder** 后，`main`、`for-zhangbin`、`for-maym` 三个分支编译任意中兴机型时都会自动命中同一份工具链缓存。
 
