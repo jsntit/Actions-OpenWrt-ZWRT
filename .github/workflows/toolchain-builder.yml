@@ -18,9 +18,9 @@ on:
           - fxfall/ZWRT
           - fork
       branch:
-        description: 'ZWRT 源码分支'
+        description: 'ZWRT 源码分支（默认 next=当前主线；master 为旧线）'
         required: true
-        default: 'master'
+        default: 'next'
       force_rebuild:
         description: '强制重编（忽略已有缓存）'
         required: true
@@ -36,7 +36,7 @@ permissions:
 
 env:
   REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/ZWRT' || 'https://github.com/fxfall/ZWRT' }}
-  REPO_BRANCH: ${{ github.event.inputs.branch || 'master' }}
+  REPO_BRANCH: ${{ github.event.inputs.branch || 'next' }}
   FORCE_REBUILD: ${{ github.event.inputs.force_rebuild || 'false' }}
   TZ: Asia/Shanghai
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

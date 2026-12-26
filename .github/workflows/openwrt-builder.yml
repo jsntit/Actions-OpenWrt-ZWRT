@@ -22,31 +22,57 @@ on:
           - fxfall/ZWRT
           - fork
       branch:
-        description: 'ZWRT 源码分支'
+        description: 'ZWRT 源码分支（默认 next=当前主线；master 为旧线，缺少 Syzygy/UBI 模板，编 G7615 等机型会无法启动）'
         required: true
-        default: 'master'
+        default: 'next'
       profile:
-        description: '机型（默认 star_sg350h；all=全部 14 款 ZX279133/ZX279132 机型）'
+        description: '机型（默认 star_sg350h；all=当前分支全部机型；列表来自 next 主线 target/linux/zte/image）'
         required: true
         default: 'star_sg350h'
         type: choice
         options:
-          # ---- 10G PON 光猫（主力） ----
-          - star_sg350h
+          # ---- ZX279132 四核 / Syzygy 双 UBI（12M+104M+125M，prod-single-104）----
+          #      这些机型必须使用 next 主线源码，master 旧线没有 Syzygy 模板，产物无法启动
+          - zte_g7615
+          - zte_g7615a
+          - zte_hx5_fm1pro
+          - cmdc_hx5-fm1pro
+          # ---- 10G PON 光猫（ZX279133）----
+          - cmcc_fxm6000
+          - cmdc_dcmg150
           - cmdc_hx5-9salite
-          - zte_f7005mv3
+          - skyworth_sk-d840l
+          - skyworth_sk-d840n
+          - skyworth_sk-d841n
+          - skyworth_sk-d847n
+          - skyworth_sk-d849l
+          - skyworth_sk-d849n-cu
+          - star_sg651h
+          - star_sg659hz
+          - zte_f7005tv3
+          - zte_f7015mv3
           - zte_f7015tv3
           - zte_f7015uv3b
+          - zte_f7615mv3
+          - zte_f7615mv30
+          - zte_f7615tv3
           - zte_f7615uv3b
-          - zte_g7615
+          - zte_g100
+          - zte_g100l-cu
+          - zte_g100p-17n3-256m
+          - zte_g100s-17n3
+          - zte_g1615-cmcc
+          - zte_g7606v6
+          - zte_g7611v2
           - zte_g7615av5
           - zte_g7615v2
           - zte_g7715v5
-          - skyworth_sk-d840n
-          - skyworth_sk-d849n-cu
-          # ---- 路由器 ----
+          - star_sg350h
+          - zte_f7005mv3
+          # ---- 路由器（ZX279133，不含 PON 套件）----
           - zte_zxslc-sr1010
           - zte_zxslc-sr1010-max
+          - zte_zxslc-sr7420
           # ---- 全部机型 ----
           - all
       profile_custom:
@@ -54,7 +80,7 @@ on:
         required: false
         default: ''
       build_initramfs:
-        description: '同时生成 initramfs.itb 内存引导镜像（G7615/G7715V5 自动强制开启）'
+        description: '同时生成 initramfs.itb 内存引导镜像（G7615/G7715V5 始终强制开启，便于 RAM 试跑与救砖）'
         required: true
         default: 'true'
         type: choice
@@ -62,14 +88,13 @@ on:
           - 'true'
           - 'false'
       wifi_driver:
-        description: 'MT7916 Wi-Fi 6 机型驱动二选一（无无线机型保持 default 即可）'
+        description: 'Wi-Fi 6/7 驱动（next 主线已统一开源 mt76，闭源 mtwifi 已弃用；一般留 default 即可）'
         required: true
         default: 'default'
         type: choice
         options:
           - default
           - mt76
-          - mtwifi
       config_file:
         description: '使用的配置文件（一般留 auto）'
         required: false
@@ -92,32 +117,26 @@ on:
           - 'false'
 
 # =========================================================
-# 机型表（与 fxfall/ZWRT target/linux/zte/image/*.mk 对齐，共 14 款）
+# 机型表（与 fxfall/ZWRT next 分支 target/linux/zte/image 对齐，共 38 款）
 #
-#   PON 光猫（12 款）：
-#     star_sg350h           STAR SG350H（兼容 SG351 / SG350 v1.1）
-#     cmdc_hx5-9salite      CMDC HX5-9saLite
-#     zte_f7005mv3          ZTE ZXHN F7005MV3
-#     zte_f7015tv3          ZTE ZXHN F7015TV3
-#     zte_f7015uv3b         ZTE ZXHN F7015UV3b
-#     zte_f7615uv3b         ZTE ZXHN F7615UV3b（Wi-Fi 测试）
-#     zte_g7615             ZTE ZXHN G7615（暂仅 initramfs.itb）
-#     zte_g7615av5          ZTE ZXHN G7615AV5（Wi-Fi 测试）
-#     zte_g7615v2           ZTE ZXHN G7615V2（Wi-Fi 测试）
-#     zte_g7715v5           ZTE ZXHN G7715V5（暂仅 initramfs.itb）
-#     skyworth_sk-d840n     Skyworth SK-D840N
-#     skyworth_sk-d849n-cu  Skyworth SK-D849N CU（Wi-Fi 测试）
+#   ZX279132 四核 / Syzygy 双 UBI（prod-single-104：12M kernel + 104M UBI rootfs + 125M rootfs_data）：
+#     zte_g7615             ZTE ZXHN G7615（联通/电信）
+#     zte_g7615a            ZTE ZXHN G7615A
+#     zte_hx5_fm1pro        ZTE HX5-FM1Pro
+#     cmdc_hx5-fm1pro       CMDC HX5-FM1Pro
 #
-#   路由器（2 款）：
-#     zte_zxslc-sr1010      ZTE ZXSLC SR1010
-#     zte_zxslc-sr1010-max  ZTE ZXSLC SR1010 Max
+#   ZX279133 双核 10G PON 光猫 / FTTR / 路由器：其余 34 款（含 star_sg350h 等）
+#
+#   ⚠ 源码分支请保持 next（当前主线，Linux 7.3.10）：
+#     master 是旧线（Linux 7.3.8），G7615 走旧 nand-ubi 模板、rootfs 为裸 SquashFS，
+#     刷进 Syzygy（prod-single-104）设备会无法启动。工作流会在克隆源码和校验产物两步拦截。
 # =========================================================
 
 env:
   BUILD_ROOT: /workdir
   SOURCE: ${{ github.event.inputs.source || 'fxfall/ZWRT' }}
   REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/ZWRT' || 'https://github.com/fxfall/ZWRT' }}
-  REPO_BRANCH: ${{ github.event.inputs.branch || 'master' }}
+  REPO_BRANCH: ${{ github.event.inputs.branch || 'next' }}
 
   FEEDS_CONF: ''
   CONFIG_FILE: .config
@@ -197,6 +216,26 @@ jobs:
             exit 1
           fi
           echo "✅ 已在上游源码中确认机型定义: Device/${PROFILE}"
+        fi
+
+        # 分支/模板兼容性检查：Syzygy 双 UBI 机型（ZX279132、prod-single-104）的 root 必须是
+        # UBI 容器（ubinize-rootfs-tar）。fxfall/ZWRT master 旧线没有这个构建规则，编出来是
+        # 裸 SquashFS，刷进 Syzygy 设备后内核找不到 ubi0:rootfs 会一直无法启动。
+        if [ "${PROFILE}" != "all" ]; then
+          SYZYGY_MODELS=" zte_g7615 zte_g7615a zte_hx5_fm1pro cmdc_hx5-fm1pro "
+          DEV_MK=$(grep -rlE "^define Device/${PROFILE}[[:space:]]*$" target/linux/zte/image/ | head -1)
+          DEV_BLOCK=$(awk -v h="define Device/${PROFILE}" '{sub(/[ \t]+$/, "")} $0 == h {f=1} f {print} f && $0 == "endef" {exit}' "$DEV_MK")
+          WANTS_SYZYGY=0
+          case "$SYZYGY_MODELS" in *" ${PROFILE} "*) WANTS_SYZYGY=1 ;; esac
+          printf '%s\n' "$DEV_BLOCK" | grep -q 'zte-zx279132-onu-syzygy' && WANTS_SYZYGY=1
+          if [ "$WANTS_SYZYGY" = "1" ]; then
+            if ! grep -q 'define Build/ubinize-rootfs-tar' target/linux/zte/image/Makefile; then
+              echo "::error::机型 ${PROFILE} 需要 Syzygy 双 UBI 打包（ubinize-rootfs-tar），当前源码分支 ${REPO_BRANCH} 缺少该模板（上游 master 是旧线）"
+              echo "::error::旧线产物 root 为裸 SquashFS，刷进 prod-single-104 设备后无法启动；请把 workflow 的 branch 改成 next 后重试"
+              exit 1
+            fi
+            echo "✅ ${PROFILE}: Syzygy 双 UBI 模板 + ubinize-rootfs-tar 就绪（源码分支 ${REPO_BRANCH}）"
+          fi
         fi
 
     - name: Load custom feeds
@@ -295,22 +334,21 @@ jobs:
             echo "CONFIG_TARGET_zte_zx279133_DEVICE_${PROFILE}=y"
           fi
 
-          # initramfs.itb：默认开启，G7615 / G7715V5（暂仅产出 initramfs）强制开启
+          # initramfs.itb：默认开启；G7615 / G7715V5 始终强制开启（保留 RAM 试跑/救砖入口）
           if [ "${BUILD_INITRAMFS}" = "true" ] || [ "${PROFILE}" = "zte_g7615" ] || [ "${PROFILE}" = "zte_g7715v5" ]; then
             echo "CONFIG_TARGET_ROOTFS_INITRAMFS=y"
           fi
 
-          # 可选：MT7916 Wi-Fi 6 机型驱动二选一（与 fxfall/ZWRT README 完全对齐）
+          # 可选：Wi-Fi 驱动（fxfall/ZWRT next 主线已彻底弃用闭源 mtwifi，统一开源 mt76）
           case "${WIFI_DRIVER}" in
             mt76)
               echo "CONFIG_PACKAGE_kmod-mt7915e=y"
               echo "CONFIG_PACKAGE_kmod-mt7916-firmware=y"
               echo "CONFIG_PACKAGE_wpad-openssl=y"
-              echo "CONFIG_PACKAGE_zte-mtwifi-support=y"
               ;;
             mtwifi)
-              echo "CONFIG_PACKAGE_kmod-zte-mt7916-mtwifi=y"
-              echo "CONFIG_PACKAGE_zte-mtwifi-support=y"
+              echo "::error::fxfall/ZWRT next 已移除闭源 mtwifi 驱动支持，请把 wifi_driver 改为 default 或 mt76"
+              exit 1
               ;;
             default) ;;
             *)
@@ -583,16 +621,25 @@ jobs:
         echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
         echo "status=success" >> "$GITHUB_OUTPUT"
 
+    - name: 校验产物（rootfs 格式 / Syzygy 适配）
+      id: verify
+      if: steps.organize.outputs.status == 'success' && !cancelled()
+      run: |
+        echo "--- 构建产物 ---"
+        ls -lh "${FIRMWARE}"
+        python3 "${GITHUB_WORKSPACE}/.github/scripts/verify-artifacts.py" "${FIRMWARE}"
+        echo "verify=success" >> "$GITHUB_OUTPUT"
+
     - name: Upload firmware directory
       uses: actions/upload-artifact@v4
-      if: steps.organize.outputs.status == 'success' && !cancelled()
+      if: steps.organize.outputs.status == 'success' && steps.verify.outputs.verify == 'success' && !cancelled()
       with:
         name: ZWRT_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
         path: ${{ env.FIRMWARE }}
 
     - name: Generate release tag
       id: tag
-      if: steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: steps.organize.outputs.status == 'success' && steps.verify.outputs.verify == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
         echo "release_tag=$(date +"%Y.%m.%d-%H%M")-${GITHUB_REF_NAME}-${PROFILE}" >> "$GITHUB_OUTPUT"
         {

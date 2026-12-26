@@ -6,7 +6,7 @@ name: Update Checker
 
 env:
   REPO_URL: https://github.com/fxfall/ZWRT
-  REPO_BRANCH: master
+  REPO_BRANCH: next
 
 on:
   workflow_dispatch:
