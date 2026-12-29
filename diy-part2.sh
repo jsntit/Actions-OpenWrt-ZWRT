@@ -7,12 +7,13 @@
 #   1) 时区 Asia/Shanghai (CST-8)
 #   2) 默认 LAN 地址 192.168.1.1 -> 10.0.0.1/24
 #   3) failsafe 预启动网络同步为 10.0.0.1/24（同步改 image-config.in default + .config）
+#   4) 默认 LuCI 语言 zh_cn（固定简体中文，不跟随浏览器；刷机后仍可手动改回）
 #
 
 set -euo pipefail
 
 echo "=========================================="
-echo "默认值定制：时区 + LAN 地址 + failsafe 地址 (diy-part2.sh / for-maym)"
+echo "默认值定制：时区 + LAN 地址 + failsafe 地址 + 默认中文 (diy-part2.sh / for-maym)"
 echo "=========================================="
 
 CFG="package/base-files/files/bin/config_generate"
@@ -70,6 +71,32 @@ if [ -f "$IMGIN" ]; then
 else
   echo "::error::未找到 $IMGIN，无法保证 defconfig 后 failsafe 地址为 10.0.0.1"
   exit 1
+fi
+
+# 4. 默认 LuCI 语言 -> zh_cn（不跟随浏览器语言；首次开机后仍可在网页端手动切换回 auto/en）
+DS_LANG="package/emortal/default-settings/files/99-default-settings"
+if [ -f "$DS_LANG" ]; then
+  sed -i 's|set luci\.main\.lang="auto"|set luci.main.lang="zh_cn"|g' "$DS_LANG"
+  sed -i "s|set luci\.main\.lang='auto'|set luci.main.lang='zh_cn'|g" "$DS_LANG"
+  if grep -qE 'set luci\.main\.lang=.zh_cn.' "$DS_LANG"; then
+    echo "✅ 99-default-settings 默认语言 -> zh_cn"
+  else
+    echo "::warning::未在 $DS_LANG 中匹配到 luci.main.lang 行，请检查上游结构"
+  fi
+else
+  echo "::warning::未找到 $DS_LANG，跳过 default-settings 语言修改"
+fi
+
+LUCI_CFG="feeds/luci/modules/luci-base/root/etc/config/luci"
+if [ -f "$LUCI_CFG" ]; then
+  sed -i -E "s|^([[:space:]]*option[[:space:]]+lang[[:space:]]+)'?auto'?|\1'zh_cn'|" "$LUCI_CFG"
+  if grep -qE "^[[:space:]]*option[[:space:]]+lang[[:space:]]+'?zh_cn'?" "$LUCI_CFG"; then
+    echo "✅ luci-base 默认配置语言 -> zh_cn"
+  else
+    echo "::warning::未在 $LUCI_CFG 中匹配到 option lang 行，请检查上游结构"
+  fi
+else
+  echo "::warning::未找到 $LUCI_CFG，跳过 luci-base 语言修改"
 fi
 
 echo "=========================================="
